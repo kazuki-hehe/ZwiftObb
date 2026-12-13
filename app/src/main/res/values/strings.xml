@@ -2,7 +2,7 @@
     <string name="app_name">ZwiftObb</string>
     <string name="watermark">闲鱼：浅墨殇影</string>
     <string name="author_badge">浅墨殇影</string>
-    <string name="subtitle">Zwift-Offline OBB 修补工具 · v3.6</string>
+    <string name="subtitle">Zwift-Offline OBB 修补工具 · v3.7</string>
     <string name="log_title">运行日志</string>
     <string name="status_ready">就绪</string>
     <string name="status_running">正在运行</string>

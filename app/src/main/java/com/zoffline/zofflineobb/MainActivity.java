@@ -19,6 +19,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.Looper;
+import android.os.storage.StorageManager;
+import android.os.storage.StorageVolume;
 import android.provider.Settings;
 import android.view.View;
 import android.view.WindowManager;
@@ -50,6 +52,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.regex.Matcher;
@@ -124,6 +129,134 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
+    /** 所有可能存放 Android/obb 的存储根目录：内置存储、SD 卡、以及各挂载卷 */
+    private List<File> candidateStorageRoots() {
+        List<File> raw = new ArrayList<>();
+        raw.add(Environment.getExternalStorageDirectory());
+        raw.add(new File("/sdcard"));
+        raw.add(new File("/storage/emulated/0"));
+        raw.add(new File("/storage/self/primary"));
+        // 多用户 / 应用分身 / 隐私空间会落在 /storage/emulated/<userId>
+        for (int i = 0; i <= 9; i++) {
+            raw.add(new File("/storage/emulated/" + i));
+        }
+        raw.add(new File("/storage/emulated/999"));
+        try {
+            File[] dirs = getExternalFilesDirs(null);
+            if (dirs != null) {
+                for (File d : dirs) {
+                    if (d == null) continue;
+                    String p = d.getAbsolutePath();
+                    int i = p.indexOf("/Android/");
+                    if (i > 0) raw.add(new File(p.substring(0, i)));
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        if (SDK_INT >= 30) {
+            try {
+                StorageManager sm = (StorageManager) getSystemService(STORAGE_SERVICE);
+                if (sm != null) {
+                    for (StorageVolume v : sm.getStorageVolumes()) {
+                        File dir = v.getDirectory();
+                        if (dir != null) raw.add(dir);
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
+        LinkedHashSet<String> seen = new LinkedHashSet<>();
+        List<File> roots = new ArrayList<>();
+        for (File f : raw) {
+            if (f == null) continue;
+            String key;
+            try {
+                key = f.getCanonicalPath();
+            } catch (IOException e) {
+                key = f.getAbsolutePath();
+            }
+            if (seen.add(key)) roots.add(f);
+        }
+        return roots;
+    }
+
+    /**
+     * 在多个存储卷里查找 Zwift 的 OBB：先按标准路径 Android/obb/com.zwift.zwiftgame 找，
+     * 找不到再在 Android/obb 下扫所有名字含 zwift 的文件夹。全部失败时输出诊断信息。
+     */
+    private File findObbFile() {
+        final String PKG = "com.zwift.zwiftgame";
+        List<File> roots = candidateStorageRoots();
+        List<File> found = new ArrayList<>();
+
+        for (File root : roots) {
+            File dir = new File(new File(new File(root, "Android"), "obb"), PKG);
+            File[] list = dir.listFiles();
+            if (list == null) continue;
+            for (File f : list) {
+                if (f.isFile() && f.getName().toLowerCase().endsWith(".obb")) found.add(f);
+            }
+        }
+
+        if (found.isEmpty()) {
+            for (File root : roots) {
+                File obbRoot = new File(new File(root, "Android"), "obb");
+                File[] dirs = obbRoot.listFiles();
+                if (dirs == null) continue;
+                for (File d : dirs) {
+                    if (!d.isDirectory() || !d.getName().toLowerCase().contains("zwift")) continue;
+                    File[] list = d.listFiles();
+                    if (list == null) continue;
+                    for (File f : list) {
+                        if (f.isFile() && f.getName().toLowerCase().endsWith(".obb")) found.add(f);
+                    }
+                }
+            }
+        }
+
+        if (!found.isEmpty()) {
+            File best = found.get(0);
+            for (File f : found) {
+                addInfo("找到 OBB：" + f.getAbsolutePath() + "（" + f.length() + " 字节）");
+                if (f.length() > best.length()) best = f;
+            }
+            if (found.size() > 1) {
+                addInfo("匹配到多个 OBB，使用体积最大的：" + best.getName());
+            }
+            return best;
+        }
+
+        // 全部找不到：把每个候选目录的状态打出来，方便定位是权限问题还是路径问题
+        if (SDK_INT >= 30) {
+            addInfo("所有文件访问权限：" + (Environment.isExternalStorageManager() ? "已授予" : "未授予"));
+        }
+        for (File root : roots) {
+            File dir = new File(new File(new File(root, "Android"), "obb"), PKG);
+            String status;
+            if (!dir.exists()) {
+                status = "目录不存在";
+            } else if (!dir.isDirectory()) {
+                status = "不是文件夹";
+            } else {
+                File[] list = dir.listFiles();
+                if (list == null) {
+                    status = "文件夹存在，但被系统阻止读取（权限不足）";
+                } else if (list.length == 0) {
+                    status = "文件夹是空的";
+                } else {
+                    StringBuilder sb = new StringBuilder("文件夹内有 " + list.length + " 项：");
+                    for (int i = 0; i < list.length && i < 6; i++) {
+                        sb.append(list[i].getName()).append("  ");
+                    }
+                    status = sb.toString();
+                }
+            }
+            addInfo("检查 " + dir.getAbsolutePath() + " → " + status);
+        }
+        return null;
+    }
+
     @RequiresApi(api = Build.VERSION_CODES.R)
     public void patchObb(View view) throws IOException {
         // Runtime storage permissions only exist/matter on Android 9 and 10 (see the manifest)
@@ -160,23 +293,9 @@ public class MainActivity extends AppCompatActivity {
             addInfo("开始处理...");
 
             addInfo("正在查找文件...");
-            File sdCardRoot = Environment.getExternalStorageDirectory();
-            File folder = new File(sdCardRoot, "Android/obb/com.zwift.zwiftgame");
-            File[] files = folder.listFiles((dir, name) -> name.toLowerCase().endsWith("zwiftgame.obb"));
+            File obb_file = findObbFile();
 
-            if(files != null && files.length > 0) {
-                File obb_file = files[0];
-                for (File f : files) {
-                    addInfo("找到 OBB：" + f.getName() + "（" + f.length() + " 字节）");
-                }
-                if (files.length > 1) {
-                    addInfo("警告：匹配到多个 OBB，正在使用 " + obb_file.getName());
-                }
-                if(obb_file == null) {
-                    addInfo("未找到文件。");
-                    setButtonEnabled(true);
-                    return;
-                }
+            if(obb_file != null) {
 
                 // The OBB is a regular ZIP file, so it is read directly (no intermediate copy needed)
                 long org_size = obb_file.length();
@@ -354,9 +473,10 @@ public class MainActivity extends AppCompatActivity {
                 setStatus(R.string.status_done);
             }
             else {
-                addInfo("未在 Android/obb/com.zwift.zwiftgame 中找到 OBB 文件。");
-                addInfo("如果刚刚授予了权限，请完全关闭本应用（从最近任务中划掉），重新打开后再点「修补 OBB」。Android 可能要在应用重启后才生效。");
-                addInfo("否则请检查 Zwift 的 OBB 文件是否在该文件夹中。");
+                addInfo("未找到可用的 OBB 文件。");
+                addInfo("如果刚刚授予了权限，请完全关闭本应用（从最近任务中划掉），重新打开后再点「开始修补 OBB」。");
+                addInfo("华为 / 荣耀：设置 → 应用和服务 → 应用管理 → ZwiftObb → 权限（部分机型在「特殊访问权限」）→「所有文件访问」必须打开；有的机型还需要允许「存储 / 媒体和文件」，授权后彻底关闭应用再重开。");
+                addInfo("如果 OBB 放在 SD 卡上，请确认存储卡已插入、未加密、未处于 USB 传输状态；也可以用系统「文件管理」确认文件确实在 Android/obb/com.zwift.zwiftgame 内。");
                 setButtonEnabled(true);
             }
         });
