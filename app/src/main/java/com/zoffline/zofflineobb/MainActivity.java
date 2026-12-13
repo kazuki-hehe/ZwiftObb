@@ -53,6 +53,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.HashMap;
@@ -68,6 +69,9 @@ import static android.os.Build.VERSION.SDK_INT;
 import static android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION;
 
 public class MainActivity extends AppCompatActivity {
+
+    /** 命中的 OBB 是否不在标准 Android/obb 目录（华为等机型只能操作外部目录时） */
+    private boolean obbOutsideStandardDir = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -215,14 +219,51 @@ public class MainActivity extends AppCompatActivity {
             }
         }
 
+        if (found.isEmpty()) {
+            // 兜底：华为 / 荣耀等机型禁止第三方应用读取 Android/obb，
+            // 用户可以把 OBB 手工拷到「下载」等可见目录，这里一并查找
+            List<File> extras = new ArrayList<>();
+            try {
+                extras.add(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS));
+            } catch (Exception ignored) {
+            }
+            extras.add(new File("/sdcard/Download"));
+            extras.add(new File("/sdcard/Documents"));
+            extras.add(new File("/sdcard/ZwiftObb"));
+            for (File dir : extras) {
+                File[] list = dir == null ? null : dir.listFiles();
+                if (list == null) continue;
+                for (File f : list) {
+                    if (!f.isFile()) continue;
+                    String n = f.getName().toLowerCase();
+                    if (n.endsWith(".obb") && n.contains("zwift")) found.add(f);
+                }
+            }
+        }
+
         if (!found.isEmpty()) {
-            File best = found.get(0);
+            LinkedHashMap<String, File> uniq = new LinkedHashMap<>();
             for (File f : found) {
+                String key;
+                try {
+                    key = f.getCanonicalPath();
+                } catch (IOException e) {
+                    key = f.getAbsolutePath();
+                }
+                if (!uniq.containsKey(key)) uniq.put(key, f);
+            }
+            List<File> list = new ArrayList<>(uniq.values());
+            File best = list.get(0);
+            for (File f : list) {
                 addInfo("找到 OBB：" + f.getAbsolutePath() + "（" + f.length() + " 字节）");
                 if (f.length() > best.length()) best = f;
             }
-            if (found.size() > 1) {
+            if (list.size() > 1) {
                 addInfo("匹配到多个 OBB，使用体积最大的：" + best.getName());
+            }
+            obbOutsideStandardDir = !best.getAbsolutePath().contains("/Android/obb/");
+            if (obbOutsideStandardDir) {
+                addInfo("注意：这个 OBB 不在标准 obb 目录中，修补完成后需要用「文件管理」把它拷回 Android/obb/com.zwift.zwiftgame/。");
             }
             return best;
         }
@@ -469,14 +510,22 @@ public class MainActivity extends AppCompatActivity {
                 cleanupTemp(new File(extract_dir), new_zip_file);
 
                 addInfo("完成！");
+                if (obbOutsideStandardDir) {
+                    addInfo("最后一步：用「文件管理」把 " + obb_file.getAbsolutePath() + " 复制回");
+                    addInfo("/sdcard/Android/obb/com.zwift.zwiftgame/ ，覆盖同名原文件（文件名不要改），然后再启动 Zwift。");
+                    addInfo("拷回成功后，可以把下载目录里的副本删掉。");
+                }
                 setButtonEnabled(true);
                 setStatus(R.string.status_done);
             }
             else {
                 addInfo("未找到可用的 OBB 文件。");
-                addInfo("如果刚刚授予了权限，请完全关闭本应用（从最近任务中划掉），重新打开后再点「开始修补 OBB」。");
-                addInfo("华为 / 荣耀：设置 → 应用和服务 → 应用管理 → ZwiftObb → 权限（部分机型在「特殊访问权限」）→「所有文件访问」必须打开；有的机型还需要允许「存储 / 媒体和文件」，授权后彻底关闭应用再重开。");
-                addInfo("如果 OBB 放在 SD 卡上，请确认存储卡已插入、未加密、未处于 USB 传输状态；也可以用系统「文件管理」确认文件确实在 Android/obb/com.zwift.zwiftgame 内。");
+                addInfo("华为 / 荣耀（HarmonyOS）系统从系统层面禁止第三方应用读取 Android/obb，即使已授予「所有文件访问」也没用。请按下面的方法操作：");
+                addInfo("1. 打开系统自带的「文件管理」→ 内部存储 → Android → obb → com.zwift.zwiftgame");
+                addInfo("2. 找到 main.xxxx.com.zwift.zwiftgame.obb，长按 → 复制 → 粘贴到「下载 / Download」目录");
+                addInfo("3. 回到本应用，再点「开始修补 OBB」，会自动找到下载目录里的文件并修补");
+                addInfo("4. 修补完成后，用「文件管理」把这个文件复制回 Android/obb/com.zwift.zwiftgame/，覆盖原文件");
+                addInfo("其他机型如果只是权限没生效：请把本应用从最近任务里划掉再重新打开，并确认「所有文件访问」已打开。");
                 setButtonEnabled(true);
             }
         });
