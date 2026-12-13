@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="white">#FFFFFFFF</color>
+    <color name="black">#FF000000</color>
+
+    <!-- 深色渐变背景 -->
+    <color name="bg_top">#FF0A1729</color>
+    <color name="bg_bottom">#FF123152</color>
+
+    <!-- 卡片与描边 -->
+    <color name="card_bg">#FF152B44</color>
+    <color name="card_stroke">#FF2B4A6B</color>
+
+    <!-- 强调色（Zwift 蓝） -->
+    <color name="accent">#FF2E9BE8</color>
+    <color name="accent_dark">#FF1B6FC0</color>
+
+    <!-- 文字 -->
+    <color name="text_primary">#FFEAF3FA</color>
+    <color name="text_secondary">#FF9DB6CC</color>
+    <color name="text_log">#FFBBD5EA</color>
+
+    <!-- 背景水印 -->
+    <color name="watermark">#24FFFFFF</color>
+    <!-- 卡片内水印 -->
+    <color name="watermark_card">#0FFFFFFF</color>
+</resources>
