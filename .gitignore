@@ -1,0 +1,31 @@
+# Gradle
+.gradle/
+build/
+app/build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# 本地配置
+local.properties
+
+# IDE
+.idea/
+*.iml
+
+# 签名文件（务必不要提交）
+*.jks
+*.keystore
+keystore/
+signing.properties
+
+# 构建产物
+*.apk
+*.aab
+*.ap_
+*.dex
+app/release/
+
+# 系统
+.DS_Store
+Thumbs.db
