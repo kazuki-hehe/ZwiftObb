@@ -1,16 +1,42 @@
-# ZwiftObb
+<p align="center">
+  <img src="docs/icon.png" width="180" alt="ZwiftObb">
+</p>
 
-**Zwift-Offline OBB 修补工具 · Android · 全中文界面**
+<h1 align="center">ZwiftObb</h1>
 
-[![Release](https://img.shields.io/github/v/release/kazuki-hehe/ZwiftObb?label=release&color=2E9BE8)](https://github.com/kazuki-hehe/ZwiftObb/releases/latest)
-[![Build APK](https://github.com/kazuki-hehe/ZwiftObb/actions/workflows/build-apk.yml/badge.svg)](https://github.com/kazuki-hehe/ZwiftObb/actions/workflows/build-apk.yml)
-[![Min SDK](https://img.shields.io/badge/minSdk-28-2E9BE8)](app/build.gradle)
-[![Target SDK](https://img.shields.io/badge/targetSdk-36-2E9BE8)](app/build.gradle)
-[![License](https://img.shields.io/github/license/kazuki-hehe/ZwiftObb?color=2E9BE8)](LICENSE)
+---
 
-**下载**：[最新版本 APK](https://github.com/kazuki-hehe/ZwiftObb/releases/latest) · [版本记录](CHANGELOG.md)
+<p align="center"><b>把 Zwift 离线 OBB 的修补流程，装进手机里</b></p>
 
-![界面预览](docs/preview.png)
+<p align="center">一键注入 zoffline 证书 · 不需要电脑 · 不需要 root</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/RELEASE-V3.8-2E9BE8?style=flat-square&labelColor=555555" alt="release">
+  <img src="https://img.shields.io/badge/ANDROID-9.0%2B-3DDC84?style=flat-square&labelColor=555555" alt="android">
+  <img src="https://img.shields.io/badge/APK-9.9%20MB-2E9BE8?style=flat-square&labelColor=555555" alt="apk">
+  <img src="https://img.shields.io/badge/LICENSE-GPL--3.0-9BADB9?style=flat-square&labelColor=555555" alt="license">
+</p>
+
+<p align="center">
+  <a href="https://github.com/kazuki-hehe/ZwiftObb/releases/latest">下载 APK</a> ·
+  <a href="#使用步骤">使用步骤</a> ·
+  <a href="#华为--荣耀harmonyos">华为说明</a> ·
+  <a href="#常见问题">常见问题</a> ·
+  <a href="CHANGELOG.md">版本记录</a> ·
+  <a href="#编译">编译</a>
+</p>
+
+---
+
+## 界面
+
+<p align="center">
+  <img src="docs/preview.png" width="330" alt="主界面（设计渲染图）">
+</p>
+
+> 上图是按 412×915dp 渲染的界面设计图，非真机截图。
+
+## 这是什么
 
 给单机 / 离线环境用的 Zwift OBB 修补器：把 Zwift 的 `.obb` 解包，在其中的 `dataES/cacert.pem` 里追加 zoffline 的自签证书，再按**原文件大小**重新打包并覆盖回去，让 Zwift 信任本地 zoffline 服务器。
 
@@ -27,16 +53,6 @@
 - **查找失败有诊断**：输出所有文件访问权限状态，以及每个候选目录是「不存在 / 被系统阻止读取 / 空目录 / 前几个文件名」
 - **全中文日志** + 状态胶囊（就绪 / 正在运行 / 已完成），成功后可重复执行
 - **深色 Zwift 风格界面**：渐变背景、圆角卡片、等宽日志、斜向水印
-
-## 截图
-
-<p align="center">
-  <img src="docs/preview.png" width="330" alt="主界面（设计渲染图）">
-</p>
-
-> 上图是按 412×915dp 渲染的界面设计图，非真机截图。
-
----
 
 ## 下载与安装
 
@@ -151,7 +167,7 @@ keytool -genkeypair -v -keystore zwifttobb.keystore -alias zwifttobb \
 
 ```
 app/src/main/java/com/zoffline/zofflineobb/MainActivity.java   核心：查找 OBB、解包、注入证书、重打包、回写
-app/src/main/java/.../assets/cert-zwift-com.pem                追加进 cacert.pem 的自签证书
+app/src/main/assets/cert-zwift-com.pem                         追加进 cacert.pem 的自签证书
 app/src/main/res/layout/activity_main.xml                      主界面布局
 app/src/main/res/values/strings.xml                            全部中文文案
 app/src/main/res/drawable/                                     背景渐变、卡片、胶囊、标签底框
